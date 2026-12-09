@@ -72,7 +72,7 @@ En años anteriores, la literatura académica se concentró en identificar, taxo
 
 Actualmente, la investigación converge hacia la integración de técnicas de inteligencia artificial y análisis de tráfico para detectar anomalías tanto en los flujos de red como en la telemetría energética. Terruggia \textit{et al.} \cite{terruggia2025} entrenaron un autocodificador basado en redes LSTM a partir de capturas reales de una instalación de carga para identificar ataques de denegación de servicio; Jahangir \textit{et al.} \cite{jahangir2024} diseñaron detectores de aprendizaje profundo contra ataques de manipulación de carga (\textit{charge manipulation}) cuantificando su impacto económico; y Rahman \textit{et al.} \cite{rahman2026} abordaron la detección no supervisada de suplantación del estado de carga (\textit{State of Charge}, SoC) en OCPP 2.0.1. Paralelamente, continúan divulgándose fallas críticas en implementaciones reales, como la vulnerabilidad \texttt{CVE-2026-25192} \cite{nist2026}, que expone puntos finales WebSocket sin autenticación permitiendo suplantar estaciones e inyectar telemetría alterada.
 
-A pesar de estos avances, la mayoría de estudios previos se enfocan exclusivamente en la clasificación binaria del ataque o emplean arquitecturas neuronales complejas, sin medir de forma directa cuánto se degradan las decisiones de programación energética de un agente de IA ante telemetría corrupta ni qué porcentaje de estabilidad operativa se recupera al interponer un filtro ligero en capa de aplicación. Este proyecto cubre dicha brecha mediante un enfoque reproducible: una simulación controlada en Python, un agente predictivo ligero y un \textit{middleware} de validación basado en reglas físicas y estadísticas. El resto del documento se organiza así: la Sección~\ref{sec:trabajos} contrasta los trabajos relacionados; la Sección~\ref{sec:metodologia} formula el problema y la metodología CRISP-DM; la Sección~\ref{sec:desarrollo} detalla la arquitectura de software implementada; la Sección~\ref{sec:resultados} analiza los resultados experimentales y capturas de tráfico; y la Sección~\ref{sec:conclusiones} presenta las conclusiones.
+A pesar de estos avances, la mayoría de estudios previos se enfocan exclusivamente en la clasificación binaria del ataque o emplean arquitecturas neuronales complejas, sin medir de forma directa cuánto se degradan las decisiones de programación energética de un agente de IA ante telemetría corrupta ni qué porcentaje de estabilidad operativa se recupera al interponer un filtro ligero en capa de aplicación. Este proyecto cubre dicha brecha mediante un enfoque reproducible: una simulación controlada en Python, un agente predictivo ligero y un \textit{middleware} de validación basado en reglas físicas y estadísticas. El resto del documento se organiza así: la Sección~\ref{sec:trabajos} contrasta los trabajos relacionados; la Sección~\ref{sec:metodologia} presenta la metodología bajo el marco CRISP-DM; la Sección~\ref{sec:desarrollo} detalla la arquitectura de software implementada; la Sección~\ref{sec:resultados} analiza y discute los resultados experimentales frente a la literatura; y la Sección~\ref{sec:conclusiones} presenta las conclusiones.
 
 \section{Trabajos Relacionados}
 \label{sec:trabajos}
@@ -118,16 +118,12 @@ Al evaluar comparativamente las metodologías del Cuadro~\ref{tab:relacionados},
 A partir de esta síntesis crítica, el presente trabajo adopta la emulación controlada en software propuesta en \cite{elmo2023} por su reproducibilidad y bajo costo, la inspección de tráfico mediante capturas estándar de paquetes de \cite{terruggia2025}, y el enfoque en manipulación de telemetría energética de \cite{jahangir2024,rahman2026}. Como aporte diferencial, se integra el ciclo completo de extremo a extremo (\textit{ataque en red $\rightarrow$ filtrado en middleware $\rightarrow$ decisión del agente de IA}) utilizando reglas explicables de validación combinadas con detección estadística ligera.
 
 \FloatBarrier
-\section{Planteamiento del Problema y Metodología}
+\section{Metodología}
 \label{sec:metodologia}
 
-\subsection{Acotación y Formulación del Problema}
+\subsection{Delimitación Técnica y Modelo de Amenazas}
 
-El alcance técnico del proyecto se circunscribe exclusivamente a las \textbf{capas de transporte (TCP) y aplicación (WebSocket / OCPP 1.6J)} de la comunicación entre una estación de carga (EVSE) y un servidor central de gestión (CSMS). El sistema de destino en el CSMS incorpora un agente de inteligencia artificial encargado de pronosticar la demanda energética a corto plazo y asignar perfiles de potencia a las sesiones activas. Al restringir la implementación a un entorno local virtualizado en Python sin hardware de potencia físico, se garantiza la viabilidad técnica y ética dentro del calendario semestral.
-
-En concordancia con esta delimitación, se plantea la siguiente pregunta de investigación: \textit{¿De qué manera la vulneración del canal de comunicación OCPP altera las decisiones de optimización energética de un agente de Inteligencia Artificial en estaciones de carga de vehículos eléctricos, y cómo se puede mitigar mediante un filtro de validación de tráfico en la red?}
-
-\subsection{Vulnerabilidades Analizadas y Delimitación de Capa}
+El alcance técnico del proyecto se circunscribe exclusivamente a las \textbf{capas de transporte (TCP) y aplicación (WebSocket / OCPP 1.6J)} de la comunicación entre una estación de carga (EVSE) y un servidor central de gestión (CSMS), implementado en un entorno local virtualizado en Python sin hardware de potencia físico. El sistema de destino en el CSMS incorpora un agente de inteligencia artificial encargado de pronosticar la demanda energética a corto plazo y asignar perfiles de potencia a las sesiones activas.
 
 El modelo de amenazas contempla dos vectores principales en las capas de transporte y aplicación:
 \begin{itemize}
@@ -137,15 +133,7 @@ El modelo de amenazas contempla dos vectores principales en las capas de transpo
 
 Se excluye explícitamente la vulnerabilidad \textit{Brokenwire} (\texttt{CVE-2022-0878}) \cite{kohler2023}, dado que interrumpe la señalización de bajo nivel sobre línea de potencia (PLC) en la capa física del estándar ISO 15118 mediante ruido de radiofrecuencia, lo cual escapa al dominio de protocolos TCP/IP y WebSockets definido para este estudio.
 
-\subsection{Objetivos Específicos}
-
-\begin{enumerate}
-    \item Simular el tráfico de red entre una estación de carga y un servidor central utilizando el protocolo OCPP 1.6J sobre WebSockets, contemplando escenarios de operación normal e inyección de paquetes maliciosos.
-    \item Implementar un \textit{middleware} de validación de tráfico de red que identifique anomalías estructurales, físicas y estadísticas para filtrar mensajes manipulados antes de entregarlos al módulo de IA.
-    \item Evaluar cuantitativamente la degradación en las decisiones del agente de IA ante tráfico corrupto, comparando su desempeño antes y después de aplicar las reglas de filtrado en la red.
-\end{enumerate}
-
-\subsection{Temas Relacionados y Fundamentos Técnico-Metodológicos}
+\subsection{Fundamentos Técnico-Metodológicos}
 
 Para asegurar rigor conceptual entre la ingeniería de redes y el aprendizaje automático, la metodología se sustenta en cuatro ejes temáticos interconectados, cuya integración operativa se esquematiza en la Fig.~\ref{fig:arquitectura}:
 
@@ -391,10 +379,10 @@ El Cuadro~\ref{tab:resultados_ia} y la Fig.~\ref{fig:comparativa} consolidan las
 \label{fig:comparativa}
 \end{figure*}
 
-Los resultados evidencian dos comportamientos críticos:
+Los resultados evidencian dos comportamientos críticos que permiten contrastar experimentalmente las hipótesis planteadas en la literatura:
 \begin{enumerate}
-    \item \textbf{Degradación severa bajo ataque (E1 $\rightarrow$ E2):} La inyección de telemetría corrupta incrementa el MAE en un \textbf{39.04\%} (de $554.19\text{ W}$ a $770.52\text{ W}$) y el RMSE en un \textbf{66.49\%} (de $691.87\text{ W}$ a $1151.86\text{ W}$). Este sesgo en $\hat{P}_{t+1}$ distorsiona la asignación del planificador y dispara los eventos de sobrecarga en un \textbf{866.67\%} (pasando de $3$ a $29$ intervalos críticos).
-    \item \textbf{Recuperación operativa mediante filtrado (E2 $\rightarrow$ E3):} Al interponer el \textit{middleware} en capa de aplicación, el MAE se reduce en un \textbf{24.46\%} ($582.04\text{ W}$) y el RMSE disminuye en un \textbf{36.29\%} ($733.86\text{ W}$), retornando los eventos de sobrecarga exactamente a la línea base de \textbf{3 eventos} (reducción del $89.66\%$ respecto a E2).
+    \item \textbf{Degradación severa bajo ataque (E1 $\rightarrow$ E2):} La inyección de telemetría corrupta incrementa el MAE en un \textbf{39.04\%} (de $554.19\text{ W}$ a $770.52\text{ W}$) y el RMSE en un \textbf{66.49\%} (de $691.87\text{ W}$ a $1151.86\text{ W}$). Este sesgo en $\hat{P}_{t+1}$ distorsiona la asignación del planificador y dispara los eventos de sobrecarga en un \textbf{866.67\%} (pasando de $3$ a $29$ intervalos críticos). Estos hallazgos corroboran de manera cuantitativa las advertencias cualitativas formuladas por Alcaraz \textit{et al.} \cite{alcaraz2017,alcaraz2023} y Garofalaki \textit{et al.} \cite{garofalaki2022} respecto a que la manipulación de mensajes OCPP desestabiliza la red eléctrica local, extendiendo asimismo las pruebas de inyección en WebSockets de Elmo \textit{et al.} \cite{elmo2023} al demostrar el efecto directo sobre un algoritmo de despacho energético. De forma congruente con Jahangir \textit{et al.} \cite{jahangir2024}, se verifica que la alteración de potencia activa (\textit{charge manipulation}) corrompe las decisiones de programación si no existe validación previa.
+    \item \textbf{Recuperación operativa mediante filtrado (E2 $\rightarrow$ E3):} Al interponer el \textit{middleware} en capa de aplicación, el MAE se reduce en un \textbf{24.46\%} ($582.04\text{ W}$) y el RMSE disminuye en un \textbf{36.29\%} ($733.86\text{ W}$), retornando los eventos de sobrecarga exactamente a la línea base de \textbf{3 eventos} (reducción del $89.66\%$ respecto a E2). A diferencia de Jahangir \textit{et al.} \cite{jahangir2024} y Rahman \textit{et al.} \cite{rahman2026}, quienes evalúan únicamente la capacidad de clasificación de modelos de aprendizaje automático sin medir la restauración del planificador, los resultados de E3 demuestran que una barrera explicable en la ruta de red restablece la estabilidad térmica del transformador sin reentrenar el modelo predictivo.
 \end{enumerate}
 
 \subsection{Desempeño de Detección y Sobrecarga del Middleware}
@@ -422,11 +410,16 @@ Latencia adicional promedio ($\Delta\text{RTT}$) & $0.095\text{ ms}$ \\
 \end{tabularx}
 \end{table}
 
-El cálculo de la puntuación $Z$ sobre las primeras diferencias $\Delta P_t$ eliminó por completo los falsos positivos ($\text{FPR} = 0.00\%$), evitando interrupciones innecesarias en el servicio de carga legítimo. Los $4$ falsos negativos ($\text{FN}$) corresponden a tramas de falsificación sigilosa cuya potencia ($21.5\text{ kW}$) y salto de SoC se ubicaron dentro de los umbrales físicos permitidos, demostrando que su impacto residual sobre el agente de IA es marginal y no genera sobrecargas. Asimismo, la latencia promedio de inspección ($\Delta\text{RTT} = 0.095\text{ ms}$) resulta despreciable frente al intervalo de muestreo de $15\text{ min}$ ($900\,000\text{ ms}$) de OCPP.
+Al contrastar el desempeño del \textit{middleware} con las propuestas de detección basadas en aprendizaje profundo de la literatura, se destacan tres ventajas operativas relevantes:
+\begin{itemize}
+    \item \textbf{Exactitud y tasa de falsos positivos:} Frente a Terruggia \textit{et al.} \cite{terruggia2025}, quienes reportaron una exactitud del $52\%$ mediante redes LSTM y una pila ELK enfocada exclusivamente en anomalías volumétricas TCP, el enfoque híbrido propuesto alcanza una exactitud global del $97.59\%$ y una precisión del $100.00\%$ ($\text{FPR} = 0.00\%$) al inspeccionar directamente la semántica OCPP 1.6J. El cálculo de la puntuación $Z$ sobre las primeras diferencias $\Delta P_t$ absorbe la curvatura normal de la demanda diaria sin generar bloqueos erróneos sobre sesiones legítimas.
+    \item \textbf{Cobertura multivariada frente a enfoques de campo único:} Mientras Rahman \textit{et al.} \cite{rahman2026} restringen la detección mediante \textit{One-Class SVM} exclusivamente a la suplantación del campo $\text{SoC}$ en OCPP 2.0.1, el \textit{middleware} implementado neutraliza simultáneamente suplantación de identidad (\texttt{CVE-2026-25192} \cite{nist2026}), repetición de identificadores \texttt{UniqueId} y violaciones físicas acopladas de potencia y tasa de cambio $\Delta\text{SoC}_t$. Los $4$ falsos negativos ($\text{FN}$, sensibilidad del $84.00\%$) corresponden a tramas de falsificación sigilosa cuya potencia ($21.5\text{ kW}$) y salto de SoC se ubicaron dentro de los umbrales físicos permitidos, confirmando que su impacto residual sobre el agente de IA es marginal y no desencadena sobrecargas.
+    \item \textbf{Sobrecarga temporal despreciable:} A diferencia de los detectores convolucionales y recurrentes de Jahangir \textit{et al.} \cite{jahangir2024} y Terruggia \textit{et al.} \cite{terruggia2025}, la inspección determinística y estadística en línea introduce una latencia promedio de apenas $\Delta\text{RTT} = 0.095\text{ ms}$, valor insignificante frente al intervalo de muestreo de $15\text{ min}$ ($900\,000\text{ ms}$) definido en OCPP.
+\end{itemize}
 
 \subsection{Inspección de Tráfico en Wireshark}
 
-La captura realizada sobre la interfaz de bucle invertido con Wireshark confirmó que las tramas maliciosas mantienen cabeceras TCP/IP y enmarcado WebSocket (RFC 6455) válidos, evadiendo cortafuegos tradicionales de capa de transporte. La Fig.~\ref{fig:wireshark} contrasta el intercambio legítimo frente a la inyección de telemetría alterada y tramas repetidas aceptadas por el CSMS cuando opera sin filtrado.
+En concordancia con la metodología de captura pasiva empleada por Terruggia \textit{et al.} \cite{terruggia2025} y el análisis de vulnerabilidades de capa de aplicación descrito por Elmo \textit{et al.} \cite{elmo2023}, la disección del tráfico sobre la interfaz de bucle invertido en Wireshark confirmó que las tramas maliciosas mantienen cabeceras TCP/IP y enmarcado WebSocket (RFC 6455 \cite{rfc6455}) completamente válidos, evadiendo cortafuegos tradicionales de capa de transporte. La Fig.~\ref{fig:wireshark} contrasta el intercambio legítimo frente a la explotación de \texttt{CVE-2026-25192} \cite{nist2026} y tramas repetidas aceptadas por el CSMS cuando opera sin filtrado.
 
 \begin{figure}[t]
 \centering

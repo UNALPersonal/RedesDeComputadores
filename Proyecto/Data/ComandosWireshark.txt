@@ -1,0 +1,8 @@
+================ Mostrar ataques y aceptaciones
+websocket && tcp.port == 8766 && (websocket.payload.text contains ": true" || websocket.payload.text contains "Accepted")
+
+================ Mostrar ataques de repetición
+websocket.payload.text contains "UUIDEEJEMPLO"
+
+================ Ataques bloqueados por el middleware
+websocket && tcp.port == 8765 && (websocket.payload.text contains ": true" || websocket.payload.text contains "SecurityError")
