@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+title: "Vulnerabilidades de Red en Sistemas de Carga de Vehículos Eléctricos Gestionados por Inteligencia Artificial"
+message: "Si utilizas este software, simulación o metodología en tu investigación o proyecto, por favor cítalo utilizando los metadatos de este archivo."
+type: software
+version: "1.0.0"
+date-released: 2026-12-11
+license: Apache-2.0
+authors:
+  - family-names: "Tobar Alvarez"
+    given-names: "Juan José"
+    email: "jutobara@unal.edu.co"
+    affiliation: "Universidad Nacional de Colombia"
+abstract: >-
+  Prototipo modular y reproducible en Python para evaluar el impacto de ataques
+  en capa de aplicación sobre canales OCPP 1.6J/WebSockets (suplantación de identidad
+  CVE-2026-25192, inyección de telemetría extrema y replay attacks) en las decisiones
+  de un agente predictivo de carga inteligente (Random Forest), junto con un
+  middleware explicable de validación en tres niveles (esquema e identidad,
+  invariantes físicos y filtro estadístico Z-score móvil).
+keywords:
+  - "OCPP 1.6J"
+  - "WebSocket"
+  - "ciberseguridad"
+  - "vehículos eléctricos"
+  - "inteligencia artificial"
+  - "detección de anomalías"
+  - "CRISP-DM"
+preferred-citation:
+  type: report
+  title: "Vulnerabilidades de Red en Sistemas de Carga de Vehículos Eléctricos Gestionados por Inteligencia Artificial"
+  authors:
+    - family-names: "Tobar Alvarez"
+      given-names: "Juan José"
+      email: "jutobara@unal.edu.co"
+      affiliation: "Universidad Nacional de Colombia"
+  year: 2026
+  institution:
+    name: "Universidad Nacional de Colombia"
+  notes: "Programa de Ingeniería Mecatrónica - Asignatura: Redes de Computadores (Proyecto Semestral)"
